@@ -74,6 +74,13 @@
 
 .datos-admin {
     flex-grow: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.usuario-admin > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .datos-admin h2,

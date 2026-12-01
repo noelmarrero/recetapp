@@ -16,41 +16,53 @@
             </a>
             <nav>
                 <a href="index.html">Inicio</a>
-                <a href="favoritos.html">Favoritos</a>
-                <a href="publicar-receta.html">Publicar</a>
-                <a href="perfil.html">Perfil</a>
+                <a href="index.html#recetas">Recetas</a>
+                <a class="con-sesion oculto" href="publicar-receta.html">Cargar receta</a>
+                <a class="con-sesion oculto" href="perfil.html">Mi perfil</a>
+                <a class="con-sesion oculto" href="favoritos.html">Favoritos</a>
+                <a class="solo-admin oculto" href="admin.html">Administración</a>
             </nav>
+            <div class="botones-header">
+                <a class="boton-secundario sin-sesion" href="iniciar-sesion.html">Iniciar sesión</a>
+                <a class="boton sin-sesion" href="registrarse.html">Registrarse</a>
+                <button class="boton-secundario con-sesion oculto" id="cerrar-sesion" type="button">Cerrar sesión</button>
+            </div>
         </div>
     </header>
 
     <main class="contenedor perfil-publico">
+        <p class="mensaje-error" id="mensaje-pagina" role="status"></p>
         <section class="usuario-publico">
-            <div class="foto-usuario">{{ usuario.nombre[0] }}{{ usuario.apellido[0] }}</div>
+            <div class="foto-usuario" id="iniciales-perfil"></div>
             <div>
-                <h1>{{ usuario.nombre }} {{ usuario.apellido }}</h1>
-                <p>@{{ usuario.usuario }}</p>
-                <p>{{ usuario.sobre_mi or 'Todavía no agregó una descripción.' }}</p>
+                <h1 id="nombre-perfil">Perfil de usuario</h1>
+                <p id="usuario-perfil"></p>
+                <p id="descripcion-perfil"></p>
             </div>
         </section>
 
         <section class="publicaciones-usuario">
             <h2>Recetas publicadas</h2>
-
-            {% for receta in recetas %}
-                <article class="publicacion-usuario">
-                    <img src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}" alt="{{ receta.nombre }}">
-                    <div>
-                        <h3>{{ receta.nombre }}</h3>
-                        <p>{{ receta.descripcion }}</p>
-                        <a href="receta.html?id={{ receta.id }}">Ver receta</a>
-                    </div>
-                </article>
-            {% endfor %}
-
-            {% if recetas|length == 0 %}<p>Este usuario todavía no tiene recetas disponibles.</p>{% endif %}
+            <div id="lista-recetas"></div>
+            <article class="publicacion-usuario oculto" id="modelo-receta">
+                <img class="imagen-receta" src="imagenes/logo-recetapp.png" alt="Imagen de la receta">
+                <div>
+                    <h3 class="nombre-receta">Nombre de la receta</h3>
+                    <p class="descripcion-receta"></p>
+                    <a class="enlace-receta" href="receta.html">Ver receta</a>
+                </div>
+            </article>
         </section>
     </main>
 
-    <footer><div class="contenedor"><p>Recetapp - 2026</p></div></footer>
+    <footer>
+        <div class="contenedor">
+            <p>Recetapp - 2026</p>
+        </div>
+    </footer>
+
+    <script src="js/sesion.js"></script>
+    <script src="js/tarjetas.js"></script>
+    <script src="js/perfil-publico.js"></script>
 </body>
 </html>

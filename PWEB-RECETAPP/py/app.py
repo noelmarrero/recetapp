@@ -2,7 +2,8 @@ import os
 import secrets
 
 import mysql.connector
-from flask import Flask, flash, jsonify, redirect, render_template, request, send_from_directory, session
+import administracion
+from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -10,36 +11,43 @@ from conexion import consultar_todos, consultar_uno, guardar
 from validaciones import validar_receta, validar_registro
 
 
-# Los HTML siguen en la raíz. No hay carpetas templates ni static.
 CARPETA_PROYECTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-app = Flask(__name__, template_folder=CARPETA_PROYECTO, static_folder=None)
+app = Flask(__name__, static_folder=None)
 app.secret_key = os.environ.get("RECETAPP_CLAVE") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
-# Un token vincula cada formulario POST con la sesión que lo abrió.
+# Los formularios llegan con fetch desde esta misma página, no desde otros sitios.
 @app.before_request
-def revisar_formularios():
-    if "token" not in session:
-        session["token"] = secrets.token_hex(16)
-
-    if request.method == "POST":
-        token = request.form.get("token", "")
-        if not token.isascii() or not secrets.compare_digest(token, session["token"]):
-            if request.path.startswith("/api/"):
-                return jsonify(ok=False, mensaje="Recargá la página e intentá de nuevo."), 403
-            return render_template("error.html", mensaje="El formulario venció. Volvé a abrir la página."), 403
+def revisar_origen():
+    if request.method == "POST" and request.headers.get("Origin") != request.host_url.rstrip("/"):
+        return jsonify(ok=False, mensaje="Abrí la página desde http://127.0.0.1:5000."), 400
 
 
-# Evita guardar el perfil en la caché y ayuda a interpretar la prueba de logout.
 @app.after_request
-def configurar_respuesta(respuesta):
+def evitar_cache(respuesta):
     if respuesta.mimetype == "text/html" or request.path.startswith("/api/"):
         respuesta.headers["Cache-Control"] = "no-store"
     respuesta.headers["X-Content-Type-Options"] = "nosniff"
     return respuesta
+
+
+# Se entregan HTML normales. Python no escribe ni modifica su contenido.
+@app.route("/")
+def inicio():
+    return send_from_directory(CARPETA_PROYECTO, "index.html")
+
+
+@app.route("/<archivo>")
+def abrir_pagina(archivo):
+    paginas = ["index.html", "registrarse.html", "iniciar-sesion.html", "perfil.html",
+               "publicar-receta.html", "receta.html", "perfil-publico.html", "favoritos.html",
+               "admin.html", "admin-recetas.html", "admin-categorias.html", "admin-usuarios.html", "error.html"]
+    if archivo not in paginas:
+        return send_from_directory(CARPETA_PROYECTO, "error.html"), 404
+    return send_from_directory(CARPETA_PROYECTO, archivo)
 
 
 @app.route("/css/<path:archivo>")
@@ -57,163 +65,140 @@ def cargar_imagen(archivo):
     return send_from_directory(os.path.join(CARPETA_PROYECTO, "imagenes"), archivo)
 
 
-# El usuario se obtiene de la cookie de sesión, no de un id escrito en la URL.
+# El id del usuario conectado sale de la sesión, nunca del formulario.
 def usuario_actual():
     if "usuario_id" not in session:
         return None
-
     usuario = consultar_uno("""
-        SELECT id, nombre, apellido, mail, usuario, sobre_mi
+        SELECT id, nombre, apellido, mail, usuario, sobre_mi, rol
         FROM usuario WHERE id = %s AND estado = 'activo'
     """, (session["usuario_id"],))
-
     if usuario is None:
         session.clear()
     return usuario
 
 
-# GET: buscar y filtrar vuelve a consultar la base y genera otro HTML.
-@app.route("/")
-@app.route("/index.html")
-def inicio():
+@app.route("/api/sesion")
+def ver_sesion():
+    return jsonify(ok=True, usuario=usuario_actual())
+
+
+# JavaScript envía los datos, Python valida y hace el INSERT.
+@app.route("/api/registro", methods=["POST"])
+def registrar():
+    error = validar_registro(request.form)
+    if error != "":
+        return jsonify(ok=False, mensaje=error), 400
+    mail = request.form["mail"].strip().lower()
+    usuario = request.form["usuario"].strip()
+    existente = consultar_uno("SELECT id FROM usuario WHERE mail = %s OR usuario = %s", (mail, usuario))
+    if existente is not None:
+        return jsonify(ok=False, mensaje="El correo o el usuario ya están registrados."), 409
+    try:
+        guardar("""
+            INSERT INTO usuario (nombre, apellido, mail, usuario, contrasenia)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (request.form["nombre"].strip(), request.form["apellido"].strip(), mail,
+              usuario, generate_password_hash(request.form["contrasenia"])))
+    except mysql.connector.IntegrityError:
+        return jsonify(ok=False, mensaje="El correo o el usuario ya están registrados."), 409
+    return jsonify(ok=True), 201
+
+
+@app.route("/api/login", methods=["POST"])
+def iniciar_sesion():
+    mail = request.form.get("mail", "").strip().lower()
+    contrasenia = request.form.get("contrasenia", "")
+    usuario = consultar_uno("SELECT * FROM usuario WHERE mail = %s", (mail,))
+    if usuario is None or not check_password_hash(usuario["contrasenia"], contrasenia):
+        return jsonify(ok=False, mensaje="El correo o la contraseña son incorrectos."), 400
+    if usuario["estado"] != "activo":
+        return jsonify(ok=False, mensaje="La cuenta está inactiva."), 400
+    session.clear()
+    session["usuario_id"] = usuario["id"]
+    return jsonify(ok=True)
+
+
+@app.route("/api/cerrar-sesion", methods=["POST"])
+def cerrar_sesion():
+    session.clear()
+    return jsonify(ok=True)
+
+
+@app.route("/api/perfil")
+def perfil():
+    usuario = usuario_actual()
+    if usuario is None:
+        return jsonify(ok=False, mensaje="Iniciá sesión para ver tu perfil."), 401
+    recetas = consultar_todos("SELECT * FROM receta WHERE id_usuario = %s ORDER BY id DESC", (usuario["id"],))
+    return jsonify(ok=True, usuario=usuario, recetas=recetas)
+
+
+@app.route("/api/categorias")
+def categorias():
+    return jsonify(ok=True, categorias=consultar_todos("SELECT * FROM categoria ORDER BY nombre"))
+
+
+@app.route("/api/recetas")
+def recetas():
     buscar = request.args.get("buscar", "").strip()[:80]
     categoria = request.args.get("categoria", 0, type=int)
-    categorias = consultar_todos("SELECT * FROM categoria ORDER BY nombre")
+    usuario = usuario_actual()
+    id_usuario = 0
+    if usuario is not None:
+        id_usuario = usuario["id"]
     sql = """
-        SELECT receta.*, categoria.nombre AS categoria
+        SELECT receta.*, categoria.nombre AS categoria, favorito.id AS id_favorito
         FROM receta INNER JOIN categoria ON receta.id_categoria = categoria.id
+        LEFT JOIN favorito ON favorito.id_receta = receta.id AND favorito.id_usuario = %s
         WHERE receta.estado = 'disponible'
     """
-    datos = []
-
+    datos = [id_usuario]
     if buscar != "":
         sql = sql + " AND receta.nombre LIKE %s"
         datos.append("%" + buscar + "%")
     if categoria is not None and 0 < categoria <= 2147483647:
         sql = sql + " AND receta.id_categoria = %s"
         datos.append(categoria)
-
-    sql = sql + " ORDER BY receta.fechahora DESC, receta.id DESC"
-    recetas = consultar_todos(sql, datos)
-    return render_template("index.html", recetas=recetas, categorias=categorias,
-                           buscar=buscar, categoria_elegida=categoria)
+    recetas = consultar_todos(sql + " ORDER BY receta.id DESC", datos)
+    return jsonify(ok=True, recetas=recetas)
 
 
-# GET muestra el formulario. POST valida e inserta el usuario.
-@app.route("/registrarse.html", methods=["GET", "POST"])
-def registrarse():
-    error = ""
-    if request.method == "POST":
-        error = validar_registro(request.form)
-        if error == "":
-            mail = request.form["mail"].strip().lower()
-            nombre_usuario = request.form["usuario"].strip()
-            existente = consultar_uno("SELECT id FROM usuario WHERE mail = %s OR usuario = %s",
-                                      (mail, nombre_usuario))
-            if existente is not None:
-                error = "El correo o el nombre de usuario ya están registrados."
-            else:
-                try:
-                    guardar("""
-                        INSERT INTO usuario (nombre, apellido, mail, usuario, contrasenia)
-                        VALUES (%s, %s, %s, %s, %s)
-                    """, (request.form["nombre"].strip(), request.form["apellido"].strip(),
-                          mail, nombre_usuario, generate_password_hash(request.form["contrasenia"])))
-                    flash("Cuenta creada. Ahora podés iniciar sesión.")
-                    return redirect("/iniciar-sesion.html")
-                except mysql.connector.IntegrityError:
-                    error = "El correo o el nombre de usuario ya están registrados."
-    return render_template("registrarse.html", error=error)
-
-
-@app.route("/iniciar-sesion.html", methods=["GET", "POST"])
-def iniciar_sesion():
-    error = ""
-    if request.method == "POST":
-        mail = request.form.get("mail", "").strip().lower()
-        contrasenia = request.form.get("contrasenia", "")
-        usuario = consultar_uno("SELECT * FROM usuario WHERE mail = %s", (mail,))
-
-        if usuario is None or not check_password_hash(usuario["contrasenia"], contrasenia):
-            error = "El correo o la contraseña son incorrectos."
-        elif usuario["estado"] != "activo":
-            error = "La cuenta se encuentra inactiva."
-        else:
-            session.clear()
-            session["usuario_id"] = usuario["id"]
-            session["usuario"] = usuario["usuario"]
-            return redirect("/perfil.html")
-    return render_template("iniciar-sesion.html", error=error)
-
-
-# Se usa POST porque cerrar sesión modifica el estado de la sesión.
-@app.route("/cerrar-sesion", methods=["POST"])
-def cerrar_sesion():
-    session.clear()
-    return redirect("/index.html")
-
-
-@app.route("/perfil.html")
-def perfil():
-    usuario = usuario_actual()
-    if usuario is None:
-        flash("Iniciá sesión para ver tu perfil.")
-        return redirect("/iniciar-sesion.html")
-
-    recetas = consultar_todos("SELECT * FROM receta WHERE id_usuario = %s ORDER BY id DESC",
-                              (usuario["id"],))
-    return render_template("perfil.html", usuario=usuario, recetas=recetas)
-
-
-@app.route("/publicar-receta.html", methods=["GET", "POST"])
+@app.route("/api/publicar-receta", methods=["POST"])
 def publicar_receta():
     usuario = usuario_actual()
     if usuario is None:
-        flash("Iniciá sesión para cargar una receta.")
-        return redirect("/iniciar-sesion.html")
-
-    categorias = consultar_todos("SELECT * FROM categoria ORDER BY nombre")
-    error = ""
-    if request.method == "POST":
-        error = validar_receta(request.form)
-        if error == "":
-            categoria = consultar_uno("SELECT id FROM categoria WHERE id = %s",
-                                      (request.form["id_categoria"],))
-            if categoria is None:
-                error = "La categoría seleccionada no existe."
-
-        nombre_imagen = "logo-recetapp.png"
-        imagen = request.files.get("imagen")
-        if error == "" and imagen and imagen.filename != "":
-            nombre = secure_filename(imagen.filename)
-            extension = os.path.splitext(nombre)[1].lower()
-            if extension not in [".jpg", ".jpeg", ".png", ".webp"]:
-                error = "La imagen debe ser JPG, PNG o WEBP."
-            else:
-                nombre_imagen = secrets.token_hex(8) + extension
-                imagen.save(os.path.join(CARPETA_PROYECTO, "imagenes", nombre_imagen))
-
-        if error == "":
-            id_receta = guardar("""
-                INSERT INTO receta (id_usuario, id_categoria, nombre, descripcion,
-                    ingredientes, preparacion, tiempo, porciones, dificultad, estado, imagen)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'disponible', %s)
-            """, (usuario["id"], request.form["id_categoria"], request.form["nombre"].strip(),
-                  request.form["descripcion"].strip(), request.form["ingredientes"].strip(),
-                  request.form["preparacion"].strip(), request.form["tiempo"],
-                  request.form["porciones"], request.form["dificultad"], nombre_imagen))
-            flash("La receta se cargó correctamente.")
-            return redirect("/receta.html?id=" + str(id_receta))
-    return render_template("publicar-receta.html", categorias=categorias, error=error)
+        return jsonify(ok=False, mensaje="Iniciá sesión para publicar."), 401
+    error = validar_receta(request.form)
+    if error != "":
+        return jsonify(ok=False, mensaje=error), 400
+    categoria = consultar_uno("SELECT id FROM categoria WHERE id = %s", (request.form["id_categoria"],))
+    if categoria is None:
+        return jsonify(ok=False, mensaje="Esa categoría no existe."), 400
+    nombre_imagen = "logo-recetapp.png"
+    imagen = request.files.get("imagen")
+    if imagen and imagen.filename != "":
+        extension = os.path.splitext(secure_filename(imagen.filename))[1].lower()
+        if extension not in [".jpg", ".jpeg", ".png", ".webp"]:
+            return jsonify(ok=False, mensaje="Elegí una imagen JPG, PNG o WEBP."), 400
+        nombre_imagen = secrets.token_hex(8) + extension
+        imagen.save(os.path.join(CARPETA_PROYECTO, "imagenes", nombre_imagen))
+    id_receta = guardar("""
+        INSERT INTO receta (id_usuario, id_categoria, nombre, descripcion, ingredientes,
+                            preparacion, tiempo, porciones, dificultad, estado, imagen)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'disponible', %s)
+    """, (usuario["id"], request.form["id_categoria"], request.form["nombre"].strip(),
+          request.form["descripcion"].strip(), request.form["ingredientes"].strip(),
+          request.form["preparacion"].strip(), request.form["tiempo"], request.form["porciones"],
+          request.form["dificultad"], nombre_imagen))
+    return jsonify(ok=True, id_receta=id_receta), 201
 
 
-# El id de la URL identifica una receta pública, no una cuenta conectada.
-@app.route("/receta.html")
+@app.route("/api/receta")
 def ver_receta():
-    id_receta = request.args.get("id", type=int)
+    id_receta = request.args.get("id", 0, type=int)
     if id_receta is None or not 1 <= id_receta <= 2147483647:
-        return render_template("error.html", mensaje="Elegí una receta válida."), 404
-
+        return jsonify(ok=False, mensaje="Elegí una receta válida."), 404
     receta = consultar_uno("""
         SELECT receta.*, categoria.nombre AS categoria,
                usuario.nombre AS autor_nombre, usuario.apellido AS autor_apellido
@@ -222,76 +207,153 @@ def ver_receta():
         WHERE receta.id = %s AND receta.estado = 'disponible'
     """, (id_receta,))
     if receta is None:
-        return render_template("error.html", mensaje="La receta no existe o no está disponible."), 404
-
+        return jsonify(ok=False, mensaje="La receta no existe o no está disponible."), 404
     comentarios = consultar_todos("""
-        SELECT comentario.*, usuario.nombre, usuario.apellido
+        SELECT comentario.contenido, comentario.fechahora, usuario.nombre, usuario.apellido
         FROM comentario INNER JOIN usuario ON comentario.id_usuario = usuario.id
         WHERE comentario.id_receta = %s ORDER BY comentario.id DESC
     """, (id_receta,))
-
-    ingredientes = []
-    for ingrediente in receta["ingredientes"].splitlines():
-        if ingrediente.strip() != "":
-            ingredientes.append(ingrediente.strip())
-
-    pasos = []
-    for paso in receta["preparacion"].splitlines():
-        if paso.strip() != "":
-            pasos.append(paso.strip())
-
-    return render_template("receta.html", receta=receta, comentarios=comentarios,
-                           ingredientes=ingredientes, pasos=pasos, usuario=usuario_actual())
+    for comentario in comentarios:
+        comentario["fechahora"] = comentario["fechahora"].strftime("%d/%m/%Y %H:%M")
+    usuario = usuario_actual()
+    favorita = None
+    if usuario is not None:
+        favorita = consultar_uno("SELECT id FROM favorito WHERE id_usuario = %s AND id_receta = %s", (usuario["id"], id_receta))
+    return jsonify(ok=True, receta=receta, comentarios=comentarios, es_favorita=favorita is not None)
 
 
-# AJAX: recibe un formulario, guarda el comentario y responde JSON, no un HTML.
 @app.route("/api/comentarios", methods=["POST"])
 def comentar():
     usuario = usuario_actual()
     if usuario is None:
-        return jsonify(ok=False, mensaje="La sesión terminó. Volvé a iniciar sesión."), 401
-
-    id_receta = request.form.get("id_receta", type=int)
+        return jsonify(ok=False, mensaje="Iniciá sesión para comentar."), 401
+    id_receta = request.form.get("id_receta", 0, type=int)
     contenido = request.form.get("contenido", "").strip()
     if contenido == "" or len(contenido) > 1000:
-        return jsonify(ok=False, mensaje="Escribí un comentario de entre 1 y 1000 caracteres."), 400
+        return jsonify(ok=False, mensaje="Escribí entre 1 y 1000 caracteres."), 400
     if id_receta is None or not 1 <= id_receta <= 2147483647:
-        return jsonify(ok=False, mensaje="La receta indicada no es válida."), 400
-
+        return jsonify(ok=False, mensaje="La receta no es válida."), 400
     receta = consultar_uno("SELECT id FROM receta WHERE id = %s AND estado = 'disponible'", (id_receta,))
     if receta is None:
-        return jsonify(ok=False, mensaje="La receta ya no está disponible."), 404
-
-    id_comentario = guardar("INSERT INTO comentario (id_usuario, id_receta, contenido) VALUES (%s, %s, %s)",
-                            (usuario["id"], id_receta, contenido))
-    comentario = consultar_uno("SELECT fechahora FROM comentario WHERE id = %s", (id_comentario,))
-    return jsonify(ok=True, comentario={
-        "autor": usuario["nombre"] + " " + usuario["apellido"],
-        "contenido": contenido,
-        "fecha": comentario["fechahora"].strftime("%d/%m/%Y %H:%M")
-    }), 201
+        return jsonify(ok=False, mensaje="La receta no está disponible."), 404
+    guardar("INSERT INTO comentario (id_usuario, id_receta, contenido) VALUES (%s, %s, %s)", (usuario["id"], id_receta, contenido))
+    return jsonify(ok=True), 201
 
 
-# Tratamiento básico de errores sin mostrar credenciales ni consultas al visitante.
+@app.route("/api/estado-receta", methods=["POST"])
+def cambiar_estado_propio():
+    usuario = usuario_actual()
+    if usuario is None:
+        return jsonify(ok=False, mensaje="Iniciá sesión."), 401
+    id_receta = request.form.get("id_receta", 0, type=int)
+    estado = request.form.get("estado", "")
+    if id_receta is None or not 1 <= id_receta <= 2147483647 or estado not in ["disponible", "no_disponible"]:
+        return jsonify(ok=False, mensaje="La receta o el estado no son válidos."), 400
+    receta = consultar_uno("SELECT id FROM receta WHERE id = %s AND id_usuario = %s AND estado != 'en_revision'", (id_receta, usuario["id"]))
+    if receta is None:
+        return jsonify(ok=False, mensaje="No podés cambiar esa receta."), 400
+    guardar("UPDATE receta SET estado = %s WHERE id = %s AND id_usuario = %s", (estado, id_receta, usuario["id"]))
+    return jsonify(ok=True, mensaje="Estado guardado.")
+
+
+@app.route("/api/favoritos")
+def favoritos():
+    usuario = usuario_actual()
+    if usuario is None:
+        return jsonify(ok=False, mensaje="Iniciá sesión."), 401
+    recetas = consultar_todos("""
+        SELECT receta.* FROM favorito INNER JOIN receta ON favorito.id_receta = receta.id
+        WHERE favorito.id_usuario = %s ORDER BY favorito.id DESC
+    """, (usuario["id"],))
+    return jsonify(ok=True, recetas=recetas)
+
+
+@app.route("/api/favorito", methods=["POST"])
+def cambiar_favorito():
+    usuario = usuario_actual()
+    if usuario is None:
+        return jsonify(ok=False, mensaje="Iniciá sesión."), 401
+    id_receta = request.form.get("id_receta", 0, type=int)
+    if id_receta is None or not 1 <= id_receta <= 2147483647:
+        return jsonify(ok=False, mensaje="La receta no es válida."), 400
+    favorito = consultar_uno("SELECT id FROM favorito WHERE id_usuario = %s AND id_receta = %s", (usuario["id"], id_receta))
+    if favorito is not None:
+        guardar("DELETE FROM favorito WHERE id = %s", (favorito["id"],))
+    else:
+        receta = consultar_uno("SELECT id FROM receta WHERE id = %s AND estado = 'disponible'", (id_receta,))
+        if receta is None:
+            return jsonify(ok=False, mensaje="La receta no está disponible."), 404
+        try:
+            guardar("INSERT INTO favorito (id_usuario, id_receta) VALUES (%s, %s)", (usuario["id"], id_receta))
+        except mysql.connector.IntegrityError:
+            return jsonify(ok=False, mensaje="La receta ya estaba guardada."), 409
+    return jsonify(ok=True)
+
+
+@app.route("/api/perfil-publico")
+def perfil_publico():
+    id_usuario = request.args.get("id", 0, type=int)
+    if id_usuario is None or not 1 <= id_usuario <= 2147483647:
+        return jsonify(ok=False, mensaje="El perfil no es válido."), 404
+    usuario = consultar_uno("SELECT id, nombre, apellido, usuario, sobre_mi FROM usuario WHERE id = %s AND estado = 'activo'", (id_usuario,))
+    if usuario is None:
+        return jsonify(ok=False, mensaje="El perfil no está disponible."), 404
+    recetas = consultar_todos("SELECT * FROM receta WHERE id_usuario = %s AND estado = 'disponible' ORDER BY id DESC", (id_usuario,))
+    return jsonify(ok=True, usuario=usuario, recetas=recetas)
+
+
+# Las opciones de administración están separadas en otro archivo.
+@app.route("/api/admin")
+def panel_admin():
+    return administracion.panel()
+
+
+@app.route("/api/admin/recetas")
+def admin_recetas():
+    return administracion.recetas()
+
+
+@app.route("/api/admin/estado-receta", methods=["POST"])
+def admin_estado_receta():
+    return administracion.cambiar_estado_receta()
+
+
+@app.route("/api/admin/categorias", methods=["GET", "POST"])
+def admin_categorias():
+    return administracion.categorias()
+
+
+@app.route("/api/admin/eliminar-categoria", methods=["POST"])
+def admin_eliminar_categoria():
+    return administracion.eliminar_categoria()
+
+
+@app.route("/api/admin/usuarios")
+def admin_usuarios():
+    return administracion.usuarios()
+
+
+@app.route("/api/admin/estado-usuario", methods=["POST"])
+def admin_estado_usuario():
+    return administracion.cambiar_estado_usuario()
+
+
 @app.errorhandler(mysql.connector.Error)
 def error_base(error):
     app.logger.error("Error de MySQL: %s", error)
-    mensaje = "No se pudo completar la consulta. Revisá MySQL en XAMPP y la configuración de conexion.py."
-    if request.path.startswith("/api/"):
-        return jsonify(ok=False, mensaje=mensaje), 503
-    return render_template("error.html", mensaje=mensaje), 503
+    return jsonify(ok=False, mensaje="No se pudo consultar la base de datos. Revisá MySQL en XAMPP y conexion.py."), 503
 
 
 @app.errorhandler(413)
 def archivo_grande(error):
-    if request.path.startswith("/api/"):
-        return jsonify(ok=False, mensaje="El formulario supera el límite de 5 MB."), 413
-    return render_template("error.html", mensaje="El formulario supera el límite de 5 MB. Elegí una imagen más pequeña."), 413
+    return jsonify(ok=False, mensaje="El formulario supera los 5 MB. Elegí una imagen más pequeña."), 413
 
 
 @app.errorhandler(404)
 def pagina_no_encontrada(error):
-    return render_template("error.html", mensaje="La página solicitada no existe."), 404
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, mensaje="Esa dirección no existe."), 404
+    return send_from_directory(CARPETA_PROYECTO, "error.html"), 404
 
 
 if __name__ == "__main__":

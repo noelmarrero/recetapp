@@ -26,6 +26,12 @@
     height: 120px;
     object-fit: cover;
     margin-right: 15px;
+    flex-shrink: 0;
+}
+
+.favorito > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .favorito h2 {

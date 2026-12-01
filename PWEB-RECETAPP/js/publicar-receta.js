@@ -1,5 +1,24 @@
 var formularioReceta = document.getElementById("formulario-receta");
 
+fetch("api/categorias")
+    .then(recibirRespuesta)
+    .then(function(datos) {
+        if (datos.ok === false) {
+            document.getElementById("error-formulario").textContent = datos.mensaje;
+            return;
+        }
+        var selector = document.getElementById("categoria-receta");
+        for (var i = 0; i < datos.categorias.length; i++) {
+            var opcion = document.createElement("option");
+            opcion.value = datos.categorias[i].id;
+            opcion.textContent = datos.categorias[i].nombre;
+            selector.appendChild(opcion);
+        }
+    })
+    .catch(function() {
+        document.getElementById("error-formulario").textContent = "No se pudieron cargar las categorías. Abrí la página desde Flask.";
+    });
+
 formularioReceta.addEventListener("submit", function(evento) {
     evento.preventDefault();
 
@@ -11,6 +30,7 @@ formularioReceta.addEventListener("submit", function(evento) {
     var porciones = document.getElementById("porciones");
     var formularioValido = true;
 
+    document.getElementById("error-formulario").textContent = "";
     document.getElementById("error-nombre-receta").textContent = "";
     document.getElementById("error-descripcion").textContent = "";
     document.getElementById("error-ingredientes").textContent = "";
@@ -62,6 +82,32 @@ formularioReceta.addEventListener("submit", function(evento) {
     }
 
     if (formularioValido === true) {
-        formularioReceta.submit();
+        if (document.getElementById("categoria-receta").value === "") {
+            document.getElementById("error-formulario").textContent = "Elegí una categoría.";
+            return;
+        }
+        var boton = formularioReceta.querySelector("button[type='submit']");
+        if (boton.disabled === true) {
+            return;
+        }
+        boton.disabled = true;
+
+        fetch("api/publicar-receta", {
+            method: "POST",
+            body: new FormData(formularioReceta)
+        })
+            .then(recibirRespuesta)
+            .then(function(datos) {
+                boton.disabled = false;
+                if (datos.ok === true) {
+                    window.location.href = "receta.html?id=" + datos.id_receta;
+                } else {
+                    document.getElementById("error-formulario").textContent = datos.mensaje;
+                }
+            })
+            .catch(function() {
+                boton.disabled = false;
+                document.getElementById("error-formulario").textContent = "No se pudo publicar. Revisá que Python siga funcionando.";
+            });
     }
 });

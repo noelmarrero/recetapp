@@ -13,6 +13,7 @@ formularioRegistro.addEventListener("submit", function(evento) {
     var repetirContrasena = document.getElementById("repetir-contrasena");
     var formularioValido = true;
 
+    document.getElementById("error-formulario").textContent = "";
     document.getElementById("error-nombre").textContent = "";
     document.getElementById("error-apellido").textContent = "";
     document.getElementById("error-correo").textContent = "";
@@ -72,7 +73,29 @@ formularioRegistro.addEventListener("submit", function(evento) {
     }
 
     if (formularioValido === true) {
-        formularioRegistro.submit();
+        var boton = formularioRegistro.querySelector("button[type='submit']");
+        if (boton.disabled === true) {
+            return;
+        }
+        boton.disabled = true;
+
+        fetch("api/registro", {
+            method: "POST",
+            body: new FormData(formularioRegistro)
+        })
+            .then(recibirRespuesta)
+            .then(function(datos) {
+                boton.disabled = false;
+                if (datos.ok === true) {
+                    window.location.href = "iniciar-sesion.html?registro=1";
+                } else {
+                    document.getElementById("error-formulario").textContent = datos.mensaje;
+                }
+            })
+            .catch(function() {
+                boton.disabled = false;
+                document.getElementById("error-formulario").textContent = "No se pudo enviar. Abrí la página desde http://127.0.0.1:5000.";
+            });
     }
 });
 

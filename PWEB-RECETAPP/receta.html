@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ receta.nombre }} - Recetapp</title>
+    <title>Receta - Recetapp</title>
     <link rel="stylesheet" href="css/general.css">
     <link rel="stylesheet" href="css/receta.css">
 </head>
@@ -14,123 +14,88 @@
                 <img src="imagenes/logo-recetapp.png" alt="Logo de Recetapp">
                 <span>Recetapp</span>
             </a>
-
             <nav>
                 <a href="index.html">Inicio</a>
                 <a href="index.html#recetas">Recetas</a>
-                {% if usuario %}
-                    <a href="publicar-receta.html">Cargar receta</a>
-                    <a href="perfil.html">Mi perfil</a>
-                {% endif %}
+                <a class="con-sesion oculto" href="publicar-receta.html">Cargar receta</a>
+                <a class="con-sesion oculto" href="perfil.html">Mi perfil</a>
+                <a class="con-sesion oculto" href="favoritos.html">Favoritos</a>
+                <a class="solo-admin oculto" href="admin.html">Administración</a>
             </nav>
-
-            {% if usuario %}
-                <form action="cerrar-sesion" method="POST">
-                    <input type="hidden" name="token" value="{{ session['token'] }}">
-                    <button class="boton-secundario" type="submit">Cerrar sesión</button>
-                </form>
-            {% else %}
-                <a class="boton-secundario" href="iniciar-sesion.html">Iniciar sesión</a>
-            {% endif %}
+            <div class="botones-header">
+                <a class="boton-secundario sin-sesion" href="iniciar-sesion.html">Iniciar sesión</a>
+                <a class="boton sin-sesion" href="registrarse.html">Registrarse</a>
+                <button class="boton-secundario con-sesion oculto" id="cerrar-sesion" type="button">Cerrar sesión</button>
+            </div>
         </div>
     </header>
 
     <main class="contenedor pagina-receta">
-        {% for mensaje in get_flashed_messages() %}
-            <p class="mensaje-exito" role="status">{{ mensaje }}</p>
-        {% endfor %}
-
         <a class="volver" href="index.html">Volver a las recetas</a>
+        <p class="mensaje-error" id="mensaje-pagina" role="status"></p>
 
-        <section class="encabezado-receta">
-            <img class="imagen-principal"
-                 src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}"
-                 alt="{{ receta.nombre }}">
-
-            <div class="informacion-receta">
-                <h1>{{ receta.nombre }}</h1>
-                <p>
-                    Publicada por
-                    <span class="autor">
-                        {{ receta.autor_nombre }} {{ receta.autor_apellido }}
-                    </span>
-                </p>
-                <p>{{ receta.descripcion }}</p>
-
-                <div class="datos-receta">
-                    <p><strong>Categoría:</strong> {{ receta.categoria }}</p>
-                    <p><strong>Tiempo:</strong> {{ receta.tiempo }} minutos</p>
-                    <p><strong>Dificultad:</strong> {{ receta.dificultad|capitalize }}</p>
-                    <p><strong>Porciones:</strong> {{ receta.porciones }}</p>
+        <div id="detalle-receta" class="oculto">
+            <section class="encabezado-receta">
+                <img class="imagen-principal" id="imagen-receta" src="imagenes/logo-recetapp.png" alt="Imagen de la receta">
+                <div class="informacion-receta">
+                    <h1 id="nombre-receta">Nombre de la receta</h1>
+                    <p>Publicada por <a class="autor" id="autor-receta" href="perfil-publico.html"></a></p>
+                    <p id="descripcion-receta"></p>
+                    <div class="datos-receta">
+                        <p>Categoría: <span id="categoria-receta"></span></p>
+                        <p>Tiempo: <span id="tiempo-receta"></span> minutos</p>
+                        <p>Dificultad: <span id="dificultad-receta"></span></p>
+                        <p>Porciones: <span id="porciones-receta"></span></p>
+                    </div>
+                    <form class="con-sesion oculto" id="formulario-favorito" action="api/favorito" method="POST">
+                        <input type="hidden" id="id-favorito" name="id_receta">
+                        <button class="boton" id="boton-favorito" type="submit">Guardar en favoritos</button>
+                    </form>
                 </div>
+            </section>
 
-            </div>
-        </section>
+            <section class="contenido-receta">
+                <div class="ingredientes">
+                    <h2>Ingredientes</h2>
+                    <ul id="ingredientes-receta"></ul>
+                </div>
+                <div class="preparacion">
+                    <h2>Preparación</h2>
+                    <ol id="pasos-receta"></ol>
+                </div>
+            </section>
 
-        <section class="contenido-receta">
-            <div class="ingredientes">
-                <h2>Ingredientes</h2>
-                <ul>
-                    {% for ingrediente in ingredientes %}
-                        <li>{{ ingrediente }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
+            <section class="comentarios">
+                <h2>Comentarios</h2>
+                <p id="sin-comentarios">Todavía no hay comentarios.</p>
+                <div id="lista-comentarios"></div>
+                <article class="comentario oculto" id="modelo-comentario">
+                    <h3 class="autor-comentario"></h3>
+                    <p class="contenido-comentario"></p>
+                    <small class="fecha-comentario"></small>
+                </article>
 
-            <div class="preparacion">
-                <h2>Preparación</h2>
-                <ol>
-                    {% for paso in pasos %}
-                        <li>{{ paso }}</li>
-                    {% endfor %}
-                </ol>
-            </div>
-        </section>
-
-        <section class="comentarios">
-            <h2>Comentarios</h2>
-
-            <div id="lista-comentarios">
-                {% for comentario in comentarios %}
-                    <article class="comentario">
-                        <h3>{{ comentario.nombre }} {{ comentario.apellido }}</h3>
-                        <p>{{ comentario.contenido }}</p>
-                        <small>{{ comentario.fechahora.strftime('%d/%m/%Y %H:%M') }}</small>
-                    </article>
-                {% endfor %}
-
-                {% if comentarios|length == 0 %}
-                    <p id="sin-comentarios">Todavía no hay comentarios.</p>
-                {% endif %}
-            </div>
-
-            {% if usuario %}
-                <form class="formulario-comentario"
-                      id="formulario-comentario"
-                      action="api/comentarios" method="POST" novalidate>
+                <form class="formulario-comentario con-sesion oculto" id="formulario-comentario" action="api/comentarios" method="POST" novalidate>
                     <h3>Dejá tu comentario</h3>
-                    <input type="hidden" name="token" value="{{ session['token'] }}">
-                    <input type="hidden" name="id_receta" value="{{ receta.id }}">
-
+                    <input type="hidden" id="id-comentario" name="id_receta">
                     <label for="texto-comentario">Comentario</label>
                     <textarea id="texto-comentario" name="contenido" rows="4" maxlength="1000" required></textarea>
                     <p class="mensaje-error" id="error-texto-comentario" role="alert"></p>
                     <p class="mensaje-exito" id="resultado-comentario" role="status"></p>
-
                     <button class="boton" id="boton-comentar" type="submit">Publicar comentario</button>
                 </form>
-            {% else %}
-                <p><a class="autor" href="iniciar-sesion.html">Iniciá sesión para comentar.</a></p>
-            {% endif %}
-        </section>
+                <p class="sin-sesion"><a class="autor" href="iniciar-sesion.html">Iniciá sesión para comentar.</a></p>
+            </section>
+        </div>
     </main>
 
     <footer>
-        <div class="contenedor"><p>Recetapp - 2026</p></div>
+        <div class="contenedor">
+            <p>Recetapp - 2026</p>
+        </div>
     </footer>
 
-    {% if usuario %}
-        <script src="js/receta.js"></script>
-    {% endif %}
+    <script src="js/sesion.js"></script>
+    <script src="js/receta.js"></script>
 </body>
 </html>

@@ -57,6 +57,8 @@ header {
 
 nav {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
 }
 
 nav a {
@@ -135,7 +137,7 @@ button:disabled {
 }
 
 .oculto {
-    display: none;
+    display: none !important;
 }
 
 footer {

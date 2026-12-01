@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aviso - Recetapp</title>
+    <title>Página no encontrada - Recetapp</title>
     <link rel="stylesheet" href="/css/general.css">
     <link rel="stylesheet" href="/css/error.css">
 </head>
@@ -14,19 +14,36 @@
                 <img src="/imagenes/logo-recetapp.png" alt="Logo de Recetapp">
                 <span>Recetapp</span>
             </a>
-            <a href="/index.html">Volver al inicio</a>
+            <nav>
+                <a href="/index.html">Inicio</a>
+                <a href="/index.html#recetas">Recetas</a>
+                <a class="con-sesion oculto" href="/publicar-receta.html">Cargar receta</a>
+                <a class="con-sesion oculto" href="/perfil.html">Mi perfil</a>
+                <a class="con-sesion oculto" href="/favoritos.html">Favoritos</a>
+                <a class="solo-admin oculto" href="/admin.html">Administración</a>
+            </nav>
+            <div class="botones-header">
+                <a class="boton-secundario sin-sesion" href="/iniciar-sesion.html">Iniciar sesión</a>
+                <a class="boton sin-sesion" href="/registrarse.html">Registrarse</a>
+                <button class="boton-secundario con-sesion oculto" id="cerrar-sesion" type="button">Cerrar sesión</button>
+            </div>
         </div>
     </header>
 
     <main class="contenedor aviso">
-        <h1>No pudimos completar esta acción</h1>
-        <p role="alert">{{ mensaje }}</p>
-        <a class="boton" href="/index.html">Ir al inicio</a>
-        <a class="enlace-destacado" href="/iniciar-sesion.html">Iniciar sesión</a>
+        <section class="cuadro-error">
+            <h1>Página no encontrada</h1>
+            <p>La dirección que abriste no existe. Volvé al inicio para seguir navegando.</p>
+            <a class="boton" href="/index.html">Volver al inicio</a>
+        </section>
     </main>
 
     <footer>
-        <div class="contenedor"><p>Recetapp - 2026</p></div>
+        <div class="contenedor">
+            <p>Recetapp - 2026</p>
+        </div>
     </footer>
+
+    <script src="/js/sesion.js"></script>
 </body>
 </html>

@@ -10,22 +10,30 @@
 <body>
     <header>
         <div class="contenedor header-contenido">
-            <a class="logo" href="admin.html">
+            <a class="logo" href="index.html">
                 <img src="imagenes/logo-recetapp.png" alt="Logo de Recetapp">
-                <span>Recetapp Admin</span>
+                <span>Recetapp</span>
             </a>
             <nav>
-                <a href="admin.html">Panel</a>
-                <a href="index.html">Ver sitio</a>
+                <a href="index.html">Inicio</a>
+                <a href="index.html#recetas">Recetas</a>
+                <a class="con-sesion oculto" href="publicar-receta.html">Cargar receta</a>
+                <a class="con-sesion oculto" href="perfil.html">Mi perfil</a>
+                <a class="con-sesion oculto" href="favoritos.html">Favoritos</a>
+                <a class="solo-admin oculto" href="admin.html">Administración</a>
             </nav>
-            <a class="boton-secundario" href="cerrar-sesion">Cerrar sesión</a>
+            <div class="botones-header">
+                <a class="boton-secundario sin-sesion" href="iniciar-sesion.html">Iniciar sesión</a>
+                <a class="boton sin-sesion" href="registrarse.html">Registrarse</a>
+                <button class="boton-secundario con-sesion oculto" id="cerrar-sesion" type="button">Cerrar sesión</button>
+            </div>
         </div>
     </header>
 
-    <main class="contenedor panel-admin">
+    <main class="contenedor panel-admin" id="panel-admin">
         <h1>Panel de administrador</h1>
         <p class="descripcion-admin">Elegí la sección que querés administrar.</p>
-
+        <p class="mensaje-error" id="mensaje-pagina" role="status"></p>
         <div class="opciones-admin">
             <section class="opcion-admin">
                 <h2>Recetas</h2>
@@ -45,6 +53,12 @@
         </div>
     </main>
 
-    <footer><div class="contenedor"><p>Recetapp - Panel de administrador</p></div></footer>
+    <footer>
+        <div class="contenedor">
+            <p>Recetapp - 2026</p>
+        </div>
+    </footer>
+
+    <script src="js/sesion.js"></script>
 </body>
 </html>

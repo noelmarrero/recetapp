@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perfil - Recetapp</title>
+    <title>Mi perfil - Recetapp</title>
     <link rel="stylesheet" href="css/general.css">
     <link rel="stylesheet" href="css/perfil.css">
 </head>
@@ -16,28 +16,29 @@
             </a>
             <nav>
                 <a href="index.html">Inicio</a>
-                <a href="publicar-receta.html">Cargar receta</a>
-                <a href="perfil.html">Mi perfil</a>
+                <a href="index.html#recetas">Recetas</a>
+                <a class="con-sesion oculto" href="publicar-receta.html">Cargar receta</a>
+                <a class="con-sesion oculto" href="perfil.html">Mi perfil</a>
+                <a class="con-sesion oculto" href="favoritos.html">Favoritos</a>
+                <a class="solo-admin oculto" href="admin.html">Administración</a>
             </nav>
-            <form action="cerrar-sesion" method="POST">
-                <input type="hidden" name="token" value="{{ session['token'] }}">
-                <button class="boton-secundario" type="submit">Cerrar sesión</button>
-            </form>
+            <div class="botones-header">
+                <a class="boton-secundario sin-sesion" href="iniciar-sesion.html">Iniciar sesión</a>
+                <a class="boton sin-sesion" href="registrarse.html">Registrarse</a>
+                <button class="boton-secundario con-sesion oculto" id="cerrar-sesion" type="button">Cerrar sesión</button>
+            </div>
         </div>
     </header>
 
-    <main class="contenedor perfil">
-        {% for mensaje in get_flashed_messages() %}
-            <p class="mensaje-exito">{{ mensaje }}</p>
-        {% endfor %}
-
+    <main class="contenedor perfil" id="pagina-privada">
+        <p class="mensaje-error" id="mensaje-pagina" role="status"></p>
         <section class="datos-perfil">
-            <div class="foto-perfil">{{ usuario.nombre[0] }}{{ usuario.apellido[0] }}</div>
+            <div class="foto-perfil" id="iniciales-perfil"></div>
             <div class="informacion-perfil">
-                <h1>{{ usuario.nombre }} {{ usuario.apellido }}</h1>
-                <p>@{{ usuario.usuario }}</p>
-                <p>{{ usuario.mail }}</p>
-                <p>{{ usuario.sobre_mi or 'Todavía no agregó una descripción.' }}</p>
+                <h1 id="nombre-perfil">Mi perfil</h1>
+                <p id="usuario-perfil"></p>
+                <p id="correo-perfil"></p>
+                <p id="descripcion-perfil"></p>
             </div>
         </section>
 
@@ -46,35 +47,38 @@
                 <h2>Mis recetas</h2>
                 <a class="boton" href="publicar-receta.html">Nueva receta</a>
             </div>
+            <div id="lista-recetas"></div>
 
-            {% for receta in recetas %}
-                <div class="receta-publicada">
-                    <img class="imagen-pequena"
-                         src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}"
-                         alt="{{ receta.nombre }}">
-                    <div>
-                        <h3>
-                            {% if receta.estado == 'disponible' %}
-                                <a href="receta.html?id={{ receta.id }}">{{ receta.nombre }}</a>
-                            {% else %}
-                                {{ receta.nombre }}
-                            {% endif %}
-                        </h3>
-                        <p>Estado actual: {{ receta.estado.replace('_', ' ')|capitalize }}</p>
-
-                        {% if receta.estado != 'disponible' %}
-                            <p>Esta receta no se muestra en el listado público.</p>
-                        {% endif %}
-                    </div>
+            <article class="receta-publicada oculto" id="modelo-receta">
+                <img class="imagen-receta imagen-pequena" src="imagenes/logo-recetapp.png" alt="Imagen de la receta">
+                <div>
+                    <h3 class="nombre-receta">Nombre de la receta</h3>
+                    <p class="descripcion-receta"></p>
+                    <p class="estado-receta"></p>
+                    <a class="enlace-receta" href="receta.html">Ver receta</a>
+                    <form class="formulario-estado" action="api/estado-receta" method="POST">
+                        <input type="hidden" name="id_receta">
+                        <label>Disponibilidad:
+                            <select name="estado">
+                                <option value="disponible">Disponible</option>
+                                <option value="no_disponible">No disponible</option>
+                            </select>
+                        </label>
+                        <button class="boton" type="submit">Guardar estado</button>
+                    </form>
                 </div>
-            {% endfor %}
-
-            {% if recetas|length == 0 %}
-                <p>Todavía no publicaste recetas.</p>
-            {% endif %}
+            </article>
         </section>
     </main>
 
-    <footer><div class="contenedor"><p>Recetapp - 2026</p></div></footer>
+    <footer>
+        <div class="contenedor">
+            <p>Recetapp - 2026</p>
+        </div>
+    </footer>
+
+    <script src="js/sesion.js"></script>
+    <script src="js/tarjetas.js"></script>
+    <script src="js/perfil.js"></script>
 </body>
 </html>

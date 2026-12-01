@@ -18,85 +18,72 @@
                 <a href="index.html">Inicio</a>
                 <a href="publicar-receta.html">Cargar receta</a>
                 <a href="perfil.html">Mi perfil</a>
+                <a href="favoritos.html">Favoritos</a>
             </nav>
-            <form action="cerrar-sesion" method="POST">
-                <input type="hidden" name="token" value="{{ session['token'] }}">
-                <button class="boton-secundario" type="submit">Cerrar sesión</button>
-            </form>
+            <button class="boton-secundario" id="cerrar-sesion" type="button">Cerrar sesión</button>
         </div>
     </header>
 
-    <main class="contenedor publicar">
+    <main class="contenedor publicar" id="pagina-privada">
         <h1>Publicar una receta</h1>
         <p>Completá los datos de la receta.</p>
 
-        {% if error %}
-            <p class="mensaje-error" role="alert">{{ error }}</p>
-        {% endif %}
+        <p class="mensaje-error" id="error-formulario" role="alert"></p>
 
         <form class="formulario-receta" id="formulario-receta"
-              action="publicar-receta.html" method="POST"
+              action="api/publicar-receta" method="POST"
               enctype="multipart/form-data" novalidate>
-            <input type="hidden" name="token" value="{{ session['token'] }}">
             <div class="campo">
                 <label for="nombre-receta">Nombre de la receta</label>
-                <input type="text" id="nombre-receta" name="nombre" maxlength="80"
-                       value="{{ request.form.get('nombre', '') }}" required>
+                <input type="text" id="nombre-receta" name="nombre" maxlength="80" required>
                 <p class="mensaje-error" id="error-nombre-receta"></p>
             </div>
 
             <div class="campo">
                 <label for="descripcion">Descripción</label>
-                <textarea id="descripcion" name="descripcion" rows="4" maxlength="3000" required>{{ request.form.get('descripcion', '') }}</textarea>
+                <textarea id="descripcion" name="descripcion" rows="4" maxlength="3000" required></textarea>
                 <p class="mensaje-error" id="error-descripcion"></p>
             </div>
 
             <div class="campo">
                 <label for="categoria-receta">Categoría</label>
                 <select id="categoria-receta" name="id_categoria" required>
-                    {% for categoria in categorias %}
-                        <option value="{{ categoria.id }}"
-                                {% if request.form.get('id_categoria') == categoria.id|string %}selected{% endif %}>
-                            {{ categoria.nombre }}
-                        </option>
-                    {% endfor %}
+                    <option value="">Elegí una categoría</option>
                 </select>
             </div>
 
             <div class="campo">
                 <label for="ingredientes">Ingredientes</label>
                 <textarea id="ingredientes" name="ingredientes" rows="6"
-                          placeholder="Escribí un ingrediente por línea" maxlength="5000" required>{{ request.form.get('ingredientes', '') }}</textarea>
+                          placeholder="Escribí un ingrediente por línea" maxlength="5000" required></textarea>
                 <p class="mensaje-error" id="error-ingredientes"></p>
             </div>
 
             <div class="campo">
                 <label for="preparacion">Preparación</label>
                 <textarea id="preparacion" name="preparacion" rows="7"
-                          placeholder="Explicá un paso por línea" maxlength="10000" required>{{ request.form.get('preparacion', '') }}</textarea>
+                          placeholder="Explicá un paso por línea" maxlength="10000" required></textarea>
                 <p class="mensaje-error" id="error-preparacion"></p>
             </div>
 
             <div class="campo">
                 <label for="tiempo">Tiempo en minutos</label>
-                <input type="number" id="tiempo" name="tiempo" min="1" max="1440" step="1"
-                       value="{{ request.form.get('tiempo', '') }}" required>
+                <input type="number" id="tiempo" name="tiempo" min="1" max="1440" step="1" required>
                 <p class="mensaje-error" id="error-tiempo"></p>
             </div>
 
             <div class="campo">
                 <label for="porciones">Porciones</label>
-                <input type="number" id="porciones" name="porciones" min="1" max="100" step="1"
-                       value="{{ request.form.get('porciones', '') }}" required>
+                <input type="number" id="porciones" name="porciones" min="1" max="100" step="1" required>
                 <p class="mensaje-error" id="error-porciones"></p>
             </div>
 
             <div class="campo">
                 <label for="dificultad">Dificultad</label>
                 <select id="dificultad" name="dificultad">
-                    <option value="facil" {% if request.form.get('dificultad', 'facil') == 'facil' %}selected{% endif %}>Fácil</option>
-                    <option value="media" {% if request.form.get('dificultad') == 'media' %}selected{% endif %}>Media</option>
-                    <option value="dificil" {% if request.form.get('dificultad') == 'dificil' %}selected{% endif %}>Difícil</option>
+                    <option value="facil">Fácil</option>
+                    <option value="media">Media</option>
+                    <option value="dificil">Difícil</option>
                 </select>
             </div>
 
@@ -104,7 +91,6 @@
                 <label for="imagen">Imagen de la receta</label>
                 <input type="file" id="imagen" name="imagen" accept=".jpg,.jpeg,.png,.webp">
                 <p>Opcional. JPG, PNG o WEBP. El formulario completo admite hasta 5 MB.</p>
-                <p>Si corregís un error después de enviar, volvé a seleccionar la imagen.</p>
             </div>
 
             <button class="boton" type="submit">Publicar receta</button>
@@ -115,6 +101,7 @@
         <div class="contenedor"><p>Recetapp - 2026</p></div>
     </footer>
 
+    <script src="js/sesion.js"></script>
     <script src="js/publicar-receta.js"></script>
 </body>
 </html>
