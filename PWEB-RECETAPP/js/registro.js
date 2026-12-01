@@ -49,14 +49,14 @@ formularioRegistro.addEventListener("submit", function(evento) {
         formularioValido = false;
     }
 
-    if (usuario.value.trim() === "") {
-        document.getElementById("error-usuario").textContent = "Elegí un nombre de usuario.";
+    if (!/^[A-Za-z0-9_]{3,30}$/.test(usuario.value.trim())) {
+        document.getElementById("error-usuario").textContent = "Usá de 3 a 30 letras, números o guiones bajos.";
         usuario.classList.add("campo-error");
         formularioValido = false;
     }
 
-    if (contrasena.value.length < 6) {
-        document.getElementById("error-contrasena").textContent = "Usá al menos 6 caracteres.";
+    if (contrasena.value.length < 6 || contrasena.value.length > 128) {
+        document.getElementById("error-contrasena").textContent = "Usá entre 6 y 128 caracteres.";
         contrasena.classList.add("campo-error");
         formularioValido = false;
     }

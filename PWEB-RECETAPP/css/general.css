@@ -6,6 +6,7 @@
 
 body {
     font-family: Arial, sans-serif;
+    font-size: 16px;
     color: #3d2922;
     background-color: white;
     min-height: 100vh;
@@ -88,6 +89,24 @@ nav a:hover {
     border: 1px solid #cf4428;
     padding: 8px 13px;
     margin-right: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: Arial, sans-serif;
+}
+
+.enlace-destacado {
+    color: #b63720;
+    text-decoration: underline;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+:focus-visible {
+    outline: 2px solid #8b2e1b;
+    outline-offset: 3px;
 }
 
 .mensaje-error {

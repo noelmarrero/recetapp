@@ -55,10 +55,12 @@
 .lista-recetas {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
 }
 
 .receta {
     width: 31%;
+    margin-bottom: 20px;
     border: 1px solid #d7c0b0;
     background-color: white;
 }
@@ -71,6 +73,16 @@
 
 .texto-receta {
     padding: 15px;
+    overflow-wrap: anywhere;
+}
+
+.filtro-categorias label,
+.filtro-categorias select,
+.filtro-categorias button,
+.filtro-categorias a {
+    display: inline-block;
+    margin-bottom: 10px;
+    margin-right: 8px;
 }
 
 .texto-receta h3 {

@@ -1,0 +1,19 @@
+.aviso {
+    padding-top: 50px;
+    padding-bottom: 50px;
+}
+
+.aviso h1 {
+    margin-bottom: 20px;
+}
+
+.aviso p {
+    margin-bottom: 30px;
+    line-height: 1.6;
+}
+
+.aviso .enlace-destacado {
+    display: inline-block;
+    margin-left: 15px;
+    margin-top: 20px;
+}

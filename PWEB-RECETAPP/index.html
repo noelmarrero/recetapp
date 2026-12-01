@@ -20,12 +20,16 @@
                 <a href="#recetas">Recetas</a>
                 {% if session.get('usuario_id') %}
                     <a href="publicar-receta.html">Cargar receta</a>
+                    <a href="perfil.html">Mi perfil</a>
                 {% endif %}
             </nav>
 
             <div class="botones-header">
                 {% if session.get('usuario_id') %}
-                    <a class="boton-secundario" href="cerrar-sesion">Cerrar sesión</a>
+                    <form action="cerrar-sesion" method="POST">
+                        <input type="hidden" name="token" value="{{ session['token'] }}">
+                        <button class="boton-secundario" type="submit">Cerrar sesión</button>
+                    </form>
                 {% else %}
                     <a class="boton-secundario" href="iniciar-sesion.html">Iniciar sesión</a>
                     <a class="boton" href="registrarse.html">Registrarse</a>
@@ -36,7 +40,7 @@
 
     <main>
         {% for mensaje in get_flashed_messages() %}
-            <p class="mensaje-exito contenedor">{{ mensaje }}</p>
+            <p class="mensaje-exito contenedor" role="status">{{ mensaje }}</p>
         {% endfor %}
 
         <section class="presentacion">
@@ -44,8 +48,10 @@
                 <h1>Encontrá una receta para hoy</h1>
                 <p>Descubrí recetas fáciles y compartí tus comidas favoritas.</p>
 
-                <form class="buscador" id="formulario-busqueda">
-                    <input type="text" id="buscar-receta" placeholder="Buscar una receta">
+                <form class="buscador" id="formulario-busqueda" action="index.html" method="GET">
+                    <input type="search" id="buscar-receta" name="buscar"
+                           value="{{ buscar }}" maxlength="80" placeholder="Buscar una receta"
+                           aria-label="Nombre de la receta">
                     <button type="submit">Buscar</button>
                 </form>
             </div>
@@ -56,39 +62,46 @@
 
             <div class="filtro-categorias">
                 <label for="categoria">Filtrar por categoría:</label>
-                <select id="categoria">
-                    <option value="todas">Todas</option>
+                <select id="categoria" name="categoria" form="formulario-busqueda">
+                    <option value="0">Todas</option>
                     {% for categoria in categorias %}
-                        <option value="{{ categoria.id }}">{{ categoria.nombre }}</option>
+                        <option value="{{ categoria.id }}"
+                                {% if categoria.id == categoria_elegida %}selected{% endif %}>
+                            {{ categoria.nombre }}
+                        </option>
                     {% endfor %}
                 </select>
+                <button class="boton" type="submit" form="formulario-busqueda">Aplicar filtro</button>
+                <a href="index.html">Limpiar búsqueda</a>
             </div>
 
             <div class="lista-recetas">
                 {% for receta in recetas %}
                     <article class="receta"
-                             data-categoria="{{ receta.id_categoria }}"
-                             data-nombre="{{ receta.nombre|lower }}">
-                        <img class="imagen-receta"
-                             src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}"
-                             alt="{{ receta.nombre }}">
+                             data-categoria="{{ receta.id_categoria }}">
+                        <a href="receta.html?id={{ receta.id }}">
+                            <img class="imagen-receta"
+                                 src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}"
+                                 alt="{{ receta.nombre }}">
+                        </a>
 
                         <div class="texto-receta">
-                            <h3>{{ receta.nombre }}</h3>
+                            <h3>
+                                <a href="receta.html?id={{ receta.id }}">{{ receta.nombre }}</a>
+                            </h3>
                             <p>{{ receta.descripcion }}</p>
                             <p><strong>Categoría:</strong> {{ receta.categoria }}</p>
                             <p><strong>Tiempo:</strong> {{ receta.tiempo }} minutos</p>
-
+                            <a class="enlace-destacado" href="receta.html?id={{ receta.id }}">Ver receta</a>
                         </div>
                     </article>
                 {% endfor %}
             </div>
 
             {% if recetas|length == 0 %}
-                <p>Todavía no hay recetas disponibles.</p>
+                <p>No hay recetas que coincidan con la búsqueda. Podés limpiar los filtros o cargar la primera.</p>
             {% endif %}
 
-            <p class="sin-resultados oculto" id="sin-resultados">No se encontraron recetas.</p>
         </section>
     </main>
 
@@ -98,6 +111,5 @@
         </div>
     </footer>
 
-    <script src="js/inicio.js"></script>
 </body>
 </html>

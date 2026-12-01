@@ -27,40 +27,51 @@
                 <p class="mensaje-error">{{ mensaje }}</p>
             {% endfor %}
 
+            {% if error %}
+                <p class="mensaje-error" role="alert">{{ error }}</p>
+            {% endif %}
+
             <form id="formulario-registro" action="registrarse.html" method="POST" novalidate>
+                <input type="hidden" name="token" value="{{ session['token'] }}">
                 <div class="campo">
                     <label for="nombre">Nombre</label>
-                    <input type="text" id="nombre" name="nombre" required>
+                    <input type="text" id="nombre" name="nombre" maxlength="30"
+                           autocomplete="given-name" value="{{ request.form.get('nombre', '') }}" required>
                     <p class="mensaje-error" id="error-nombre"></p>
                 </div>
 
                 <div class="campo">
                     <label for="apellido">Apellido</label>
-                    <input type="text" id="apellido" name="apellido" required>
+                    <input type="text" id="apellido" name="apellido" maxlength="30"
+                           autocomplete="family-name" value="{{ request.form.get('apellido', '') }}" required>
                     <p class="mensaje-error" id="error-apellido"></p>
                 </div>
 
                 <div class="campo">
                     <label for="correo">Correo electrónico</label>
-                    <input type="email" id="correo" name="mail" required>
+                    <input type="email" id="correo" name="mail" maxlength="50"
+                           autocomplete="email" value="{{ request.form.get('mail', '') }}" required>
                     <p class="mensaje-error" id="error-correo"></p>
                 </div>
 
                 <div class="campo">
                     <label for="usuario">Nombre de usuario</label>
-                    <input type="text" id="usuario" name="usuario" required>
+                    <input type="text" id="usuario" name="usuario" minlength="3" maxlength="30"
+                           autocomplete="username" value="{{ request.form.get('usuario', '') }}" required>
                     <p class="mensaje-error" id="error-usuario"></p>
                 </div>
 
                 <div class="campo">
                     <label for="contrasena">Contraseña</label>
-                    <input type="password" id="contrasena" name="contrasenia" required>
+                    <input type="password" id="contrasena" name="contrasenia"
+                           maxlength="128" autocomplete="new-password" required>
                     <p class="mensaje-error" id="error-contrasena"></p>
                 </div>
 
                 <div class="campo">
                     <label for="repetir-contrasena">Repetir contraseña</label>
-                    <input type="password" id="repetir-contrasena" required>
+                    <input type="password" id="repetir-contrasena" name="repetir_contrasenia"
+                           maxlength="128" autocomplete="new-password" required>
                     <p class="mensaje-error" id="error-repetir"></p>
                 </div>
 

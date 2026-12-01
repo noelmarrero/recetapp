@@ -18,13 +18,17 @@
             <nav>
                 <a href="index.html">Inicio</a>
                 <a href="index.html#recetas">Recetas</a>
-                <a href="favoritos.html">Favoritos</a>
-                <a href="publicar-receta.html">Publicar</a>
-                <a href="perfil.html">Perfil</a>
+                {% if usuario %}
+                    <a href="publicar-receta.html">Cargar receta</a>
+                    <a href="perfil.html">Mi perfil</a>
+                {% endif %}
             </nav>
 
-            {% if session.get('usuario_id') %}
-                <a class="boton-secundario" href="cerrar-sesion">Cerrar sesión</a>
+            {% if usuario %}
+                <form action="cerrar-sesion" method="POST">
+                    <input type="hidden" name="token" value="{{ session['token'] }}">
+                    <button class="boton-secundario" type="submit">Cerrar sesión</button>
+                </form>
             {% else %}
                 <a class="boton-secundario" href="iniciar-sesion.html">Iniciar sesión</a>
             {% endif %}
@@ -32,6 +36,10 @@
     </header>
 
     <main class="contenedor pagina-receta">
+        {% for mensaje in get_flashed_messages() %}
+            <p class="mensaje-exito" role="status">{{ mensaje }}</p>
+        {% endfor %}
+
         <a class="volver" href="index.html">Volver a las recetas</a>
 
         <section class="encabezado-receta">
@@ -43,9 +51,9 @@
                 <h1>{{ receta.nombre }}</h1>
                 <p>
                     Publicada por
-                    <a class="autor" href="perfil-publico.html?id={{ receta.autor_id }}">
+                    <span class="autor">
                         {{ receta.autor_nombre }} {{ receta.autor_apellido }}
-                    </a>
+                    </span>
                 </p>
                 <p>{{ receta.descripcion }}</p>
 
@@ -56,14 +64,6 @@
                     <p><strong>Porciones:</strong> {{ receta.porciones }}</p>
                 </div>
 
-                {% if session.get('usuario_id') %}
-                    <form action="favorito/{{ receta.id }}" method="POST">
-                        <input type="hidden" name="destino" value="/receta.html?id={{ receta.id }}">
-                        <button class="boton" type="submit">
-                            {% if es_favorita %}Quitar de favoritos{% else %}Guardar receta{% endif %}
-                        </button>
-                    </form>
-                {% endif %}
             </div>
         </section>
 
@@ -71,8 +71,8 @@
             <div class="ingredientes">
                 <h2>Ingredientes</h2>
                 <ul>
-                    {% for ingrediente in receta.ingredientes.splitlines() %}
-                        {% if ingrediente %}<li>{{ ingrediente }}</li>{% endif %}
+                    {% for ingrediente in ingredientes %}
+                        <li>{{ ingrediente }}</li>
                     {% endfor %}
                 </ul>
             </div>
@@ -80,8 +80,8 @@
             <div class="preparacion">
                 <h2>Preparación</h2>
                 <ol>
-                    {% for paso in receta.preparacion.splitlines() %}
-                        {% if paso %}<li>{{ paso }}</li>{% endif %}
+                    {% for paso in pasos %}
+                        <li>{{ paso }}</li>
                     {% endfor %}
                 </ol>
             </div>
@@ -95,25 +95,29 @@
                     <article class="comentario">
                         <h3>{{ comentario.nombre }} {{ comentario.apellido }}</h3>
                         <p>{{ comentario.contenido }}</p>
+                        <small>{{ comentario.fechahora.strftime('%d/%m/%Y %H:%M') }}</small>
                     </article>
                 {% endfor %}
 
                 {% if comentarios|length == 0 %}
-                    <p>Todavía no hay comentarios.</p>
+                    <p id="sin-comentarios">Todavía no hay comentarios.</p>
                 {% endif %}
             </div>
 
-            {% if session.get('usuario_id') %}
+            {% if usuario %}
                 <form class="formulario-comentario"
                       id="formulario-comentario"
-                      action="comentar/{{ receta.id }}" method="POST" novalidate>
+                      action="api/comentarios" method="POST" novalidate>
                     <h3>Dejá tu comentario</h3>
+                    <input type="hidden" name="token" value="{{ session['token'] }}">
+                    <input type="hidden" name="id_receta" value="{{ receta.id }}">
 
                     <label for="texto-comentario">Comentario</label>
-                    <textarea id="texto-comentario" name="contenido" rows="4"></textarea>
-                    <p class="mensaje-error" id="error-texto-comentario"></p>
+                    <textarea id="texto-comentario" name="contenido" rows="4" maxlength="1000" required></textarea>
+                    <p class="mensaje-error" id="error-texto-comentario" role="alert"></p>
+                    <p class="mensaje-exito" id="resultado-comentario" role="status"></p>
 
-                    <button class="boton" type="submit">Publicar comentario</button>
+                    <button class="boton" id="boton-comentar" type="submit">Publicar comentario</button>
                 </form>
             {% else %}
                 <p><a class="autor" href="iniciar-sesion.html">Iniciá sesión para comentar.</a></p>
@@ -125,7 +129,7 @@
         <div class="contenedor"><p>Recetapp - 2026</p></div>
     </footer>
 
-    {% if session.get('usuario_id') %}
+    {% if usuario %}
         <script src="js/receta.js"></script>
     {% endif %}
 </body>

@@ -16,11 +16,13 @@
             </a>
             <nav>
                 <a href="index.html">Inicio</a>
-                <a href="favoritos.html">Favoritos</a>
-                <a href="publicar-receta.html">Publicar</a>
-                {% if session.get('rol') == 'admin' %}<a href="admin.html">Administración</a>{% endif %}
+                <a href="publicar-receta.html">Cargar receta</a>
+                <a href="perfil.html">Mi perfil</a>
             </nav>
-            <a class="boton-secundario" href="cerrar-sesion">Cerrar sesión</a>
+            <form action="cerrar-sesion" method="POST">
+                <input type="hidden" name="token" value="{{ session['token'] }}">
+                <button class="boton-secundario" type="submit">Cerrar sesión</button>
+            </form>
         </div>
     </header>
 
@@ -34,6 +36,7 @@
             <div class="informacion-perfil">
                 <h1>{{ usuario.nombre }} {{ usuario.apellido }}</h1>
                 <p>@{{ usuario.usuario }}</p>
+                <p>{{ usuario.mail }}</p>
                 <p>{{ usuario.sobre_mi or 'Todavía no agregó una descripción.' }}</p>
             </div>
         </section>
@@ -50,17 +53,17 @@
                          src="imagenes/{{ receta.imagen or 'logo-recetapp.png' }}"
                          alt="{{ receta.nombre }}">
                     <div>
-                        <h3><a href="receta.html?id={{ receta.id }}">{{ receta.nombre }}</a></h3>
+                        <h3>
+                            {% if receta.estado == 'disponible' %}
+                                <a href="receta.html?id={{ receta.id }}">{{ receta.nombre }}</a>
+                            {% else %}
+                                {{ receta.nombre }}
+                            {% endif %}
+                        </h3>
                         <p>Estado actual: {{ receta.estado.replace('_', ' ')|capitalize }}</p>
 
-                        {% if receta.estado != 'en_revision' %}
-                            <form action="cambiar-estado-propio/{{ receta.id }}" method="POST">
-                                <label for="estado-{{ receta.id }}">Disponibilidad:</label>
-                                <select id="estado-{{ receta.id }}" name="estado" onchange="this.form.submit()">
-                                    <option value="disponible" {% if receta.estado == 'disponible' %}selected{% endif %}>Disponible</option>
-                                    <option value="no_disponible" {% if receta.estado == 'no_disponible' %}selected{% endif %}>No disponible</option>
-                                </select>
-                            </form>
+                        {% if receta.estado != 'disponible' %}
+                            <p>Esta receta no se muestra en el listado público.</p>
                         {% endif %}
                     </div>
                 </div>

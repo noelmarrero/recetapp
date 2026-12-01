@@ -24,19 +24,26 @@
             <p class="descripcion-formulario">Ingresá los datos de tu cuenta.</p>
 
             {% for mensaje in get_flashed_messages() %}
-                <p class="mensaje-error">{{ mensaje }}</p>
+                <p class="mensaje-exito" role="status">{{ mensaje }}</p>
             {% endfor %}
 
+            {% if error %}
+                <p class="mensaje-error" role="alert">{{ error }}</p>
+            {% endif %}
+
             <form id="formulario-login" action="iniciar-sesion.html" method="POST" novalidate>
+                <input type="hidden" name="token" value="{{ session['token'] }}">
                 <div class="campo">
                     <label for="correo">Correo electrónico</label>
-                    <input type="email" id="correo" name="mail" required>
-                    <p class="mensaje-error" id="error-correo"></p>
+                    <input type="email" id="correo" name="mail" maxlength="50"
+                           autocomplete="email" value="{{ request.form.get('mail', '') }}" required>
+                    <p class="mensaje-error" id="error-correo" aria-live="polite"></p>
                 </div>
 
                 <div class="campo">
                     <label for="contrasena">Contraseña</label>
-                    <input type="password" id="contrasena" name="contrasenia" required>
+                    <input type="password" id="contrasena" name="contrasenia"
+                           maxlength="128" autocomplete="current-password" required>
                     <p class="mensaje-error" id="error-contrasena"></p>
                 </div>
 

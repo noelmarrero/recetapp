@@ -27,6 +27,7 @@
 .informacion-receta {
     width: 60%;
     padding: 25px;
+    overflow-wrap: anywhere;
 }
 
 .informacion-receta h1 {
@@ -89,6 +90,20 @@
     border: 1px solid #d7c0b0;
     padding: 14px;
     margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+.comentario p,
+.preparacion li,
+.ingredientes li {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.comentario small {
+    display: block;
+    margin-top: 8px;
+    font-size: 14px;
 }
 
 .comentario h3 {

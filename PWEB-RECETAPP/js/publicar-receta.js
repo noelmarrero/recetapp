@@ -49,14 +49,14 @@ formularioReceta.addEventListener("submit", function(evento) {
         formularioValido = false;
     }
 
-    if (tiempo.value.trim() === "" || Number(tiempo.value) < 1) {
-        document.getElementById("error-tiempo").textContent = "Indicá el tiempo de preparación.";
+    if (!/^[0-9]{1,4}$/.test(tiempo.value) || Number(tiempo.value) < 1 || Number(tiempo.value) > 1440) {
+        document.getElementById("error-tiempo").textContent = "Indicá entre 1 y 1440 minutos, sin decimales.";
         tiempo.classList.add("campo-error");
         formularioValido = false;
     }
 
-    if (porciones.value.trim() === "" || Number(porciones.value) < 1) {
-        document.getElementById("error-porciones").textContent = "Indicá la cantidad de porciones.";
+    if (!/^[0-9]{1,3}$/.test(porciones.value) || Number(porciones.value) < 1 || Number(porciones.value) > 100) {
+        document.getElementById("error-porciones").textContent = "Indicá entre 1 y 100 porciones, sin decimales.";
         porciones.classList.add("campo-error");
         formularioValido = false;
     }
