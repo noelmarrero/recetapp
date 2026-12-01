@@ -75,3 +75,5 @@ INSERT INTO categoria (nombre) VALUES
     ('Postres'),
     ('Comidas rápidas'),
     ('Otras');
+
+
